@@ -1,0 +1,4 @@
+key,potential_setups,rejected_atr,rejected_volume,rejected_rsi,rejected_htf,rejected_cooldown,rejected_confidence,executed
+BTCUSDm_SCALP,22815,19098,2073,0,167,1348,51,78
+ETHUSDm_SCALP,23045,19407,2033,0,202,1266,57,80
+SOLUSDm_SCALP,22959,19071,2231,0,221,1300,58,78
