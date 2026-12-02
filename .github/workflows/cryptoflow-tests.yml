@@ -1,0 +1,22 @@
+name: CryptoFlow-MT5 Validation Tests
+
+on:
+  push:
+    paths:
+      - 'cryptoflow-mt5/**'
+  pull_request:
+    paths:
+      - 'cryptoflow-mt5/**'
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Install pytest
+        run: pip install pytest
+      - name: Run CryptoFlow-MT5 Python test suite
+        run: pytest cryptoflow-mt5/python/tests/test_cryptoflow.py -v

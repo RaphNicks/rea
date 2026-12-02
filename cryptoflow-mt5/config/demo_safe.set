@@ -1,0 +1,27 @@
+; CryptoFlowBot Safe Demo Configuration
+InpLiveTradingEnabled=false
+InpManualConfirmation=true
+InpEmergencyStop=false
+InpMagicNumber=20261202
+InpStrategyMode=2
+InpSymbolsList=BTCUSD,ETHUSD,SOLUSD
+InpScanIntervalSec=60
+InpSignalCooldownMin=60
+InpMinConfidence=75.0
+InpRiskPercent=1.0
+InpMaxOpenPositions=3
+InpMaxDailyLossPct=3.0
+InpMaxDrawdownPct=10.0
+InpMaxDailyTrades=10
+InpMaxSpreadPoints=500
+InpUseSessionFilter=false
+InpSessionStartHour=0
+InpSessionEndHour=23
+InpSLBufferPct=3.0
+InpTP1Ratio=1.0
+InpTP2Ratio=2.0
+InpTP3Ratio=3.0
+InpTP1ClosePct=40.0
+InpTP2ClosePct=35.0
+InpMoveSLToBEOnTP1=true
+InpEnableFileLog=true

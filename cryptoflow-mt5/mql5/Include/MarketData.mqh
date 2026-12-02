@@ -1,0 +1,89 @@
+//+------------------------------------------------------------------+
+//|                                                   MarketData.mqh |
+//|                        CryptoFlowSignals Independent MT5 Bot     |
+//+------------------------------------------------------------------+
+#property strict
+
+struct SymbolSpecs
+{
+   string symbol;
+   double point;
+   int    digits;
+   double volMin;
+   double volMax;
+   double volStep;
+   double tickValue;
+   double tickSize;
+   long   stopsLevel;
+   long   spreadPoints;
+   ENUM_ORDER_TYPE_FILLING fillingMode;
+   bool   valid;
+};
+
+class CMarketData
+{
+public:
+   //--- Resolve Exness symbol naming (e.g., BTCUSD vs BTCUSDm)
+   static string ResolveSymbol(const string baseSymbol)
+   {
+      if(SymbolSelect(baseSymbol, true))
+         return baseSymbol;
+
+      string withM = baseSymbol + "m";
+      if(SymbolSelect(withM, true))
+         return withM;
+
+      string withC = baseSymbol + "c";
+      if(SymbolSelect(withC, true))
+         return withC;
+
+      return "";
+   }
+
+   static SymbolSpecs GetSpecs(const string symbol)
+   {
+      SymbolSpecs s;
+      s.symbol = symbol;
+      s.valid  = false;
+
+      if(symbol == "" || !SymbolSelect(symbol, true))
+         return s;
+
+      s.point        = SymbolInfoDouble(symbol, SYMBOL_POINT);
+      s.digits       = (int)SymbolInfoInteger(symbol, SYMBOL_DIGITS);
+      s.volMin       = SymbolInfoDouble(symbol, SYMBOL_VOLUME_MIN);
+      s.volMax       = SymbolInfoDouble(symbol, SYMBOL_VOLUME_MAX);
+      s.volStep      = SymbolInfoDouble(symbol, SYMBOL_VOLUME_STEP);
+      s.tickValue    = SymbolInfoDouble(symbol, SYMBOL_TRADE_TICK_VALUE);
+      s.tickSize     = SymbolInfoDouble(symbol, SYMBOL_TRADE_TICK_SIZE);
+      s.stopsLevel   = SymbolInfoInteger(symbol, SYMBOL_TRADE_STOPS_LEVEL);
+      s.spreadPoints = SymbolInfoInteger(symbol, SYMBOL_SPREAD);
+
+      long filling = SymbolInfoInteger(symbol, SYMBOL_FILLING_MODE);
+      if((filling & SYMBOL_FILLING_IOC) != 0)
+         s.fillingMode = ORDER_FILLING_IOC;
+      else if((filling & SYMBOL_FILLING_FOK) != 0)
+         s.fillingMode = ORDER_FILLING_FOK;
+      else
+         s.fillingMode = ORDER_FILLING_RETURN;
+
+      s.valid = (s.point > 0 && s.volStep > 0 && s.tickSize > 0);
+      return s;
+   }
+
+   static double NormalizePrice(const string symbol, const double price)
+   {
+      int digits = (int)SymbolInfoInteger(symbol, SYMBOL_DIGITS);
+      return NormalizeDouble(price, digits);
+   }
+
+   static double NormalizeVolume(const SymbolSpecs &specs, double volume)
+   {
+      if(specs.volStep <= 0) return 0.0;
+      double steps = MathFloor(volume / specs.volStep);
+      double norm  = steps * specs.volStep;
+      if(norm < specs.volMin) norm = specs.volMin;
+      if(norm > specs.volMax) norm = specs.volMax;
+      return NormalizeDouble(norm, 2);
+   }
+};
