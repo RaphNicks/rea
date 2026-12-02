@@ -24,9 +24,9 @@ def make_bull_snapshot(**overrides) -> IndicatorSnapshot:
         htf_ema50=49500.0,
         htf_close=50200.0,
         rsi14=56.0,
-        atr14=200.0,
-        atr50_avg=200.0,
-        volume_current=1500.0,
+        atr14=1000.0,       # 1.99% of 50200 (within 1.5% - 12% filter)
+        atr50_avg=1000.0,
+        volume_current=1600.0,  # 1.6x SMA20 (passes 1.5x crossover)
         volume_sma20=1000.0,
         swing_high=50400.0,
         swing_low=49800.0,
@@ -60,16 +60,40 @@ def test_confidence_scoring_high_conviction():
 
 def test_signal_generation_buy_and_tp_levels():
     snap = make_bull_snapshot()
-    sig = generate_signal("BTCUSD", snap, min_confidence=75.0)
+    sig = generate_signal("BTCUSDm", snap, min_confidence=75.0)
     assert sig is not None
     assert sig.direction == Direction.BUY
     assert sig.stop_loss < sig.entry_price < sig.tp1 < sig.tp2 < sig.tp3
 
 
-def test_signal_filtered_when_htf_misaligned():
-    snap = make_bull_snapshot(htf_close=49000.0, htf_ema50=49500.0)
-    sig = generate_signal("BTCUSD", snap, min_confidence=75.0)
-    assert sig is None
+def test_volatility_filter_rejects_dead_and_overheated():
+    dead = make_bull_snapshot(atr14=200.0, atr50_avg=200.0)  # 0.4% < 1.5%
+    assert generate_signal("BTCUSDm", dead) is None
+
+    overheated = make_bull_snapshot(atr14=7000.0, atr50_avg=7000.0)  # 13.9% > 12%
+    assert generate_signal("BTCUSDm", overheated) is None
+
+
+def test_volume_filter_crossover_vs_retest():
+    # Crossover (|ema9-ema21|/atr14 <= 0.35) requires 1.5x volume
+    crossover_low_vol = make_bull_snapshot(ema9=50180.0, ema21=50100.0, atr14=1000.0, volume_current=1100.0)
+    assert generate_signal("BTCUSDm", crossover_low_vol) is None
+
+    # Retest (|ema9-ema21|/atr14 > 0.35) allows 0.8x volume
+    retest_ok_vol = make_bull_snapshot(ema9=50500.0, ema21=50100.0, atr14=1000.0, volume_current=900.0)
+    assert generate_signal("BTCUSDm", retest_ok_vol) is not None
+
+
+def test_rsi_extreme_filter():
+    oversold = make_bull_snapshot(rsi14=20.0)  # < 25 rejects LONG
+    assert generate_signal("BTCUSDm", oversold) is None
+
+
+def test_swing_htf_ema50_2pct_tolerance():
+    # htf_ema50 = 50000; 2% below is 49000. htf_close = 49200 should pass SWING, fail SCALP
+    snap = make_bull_snapshot(htf_ema50=50000.0, htf_close=49200.0)
+    assert generate_signal("BTCUSDm", snap, strategy_name="SCALP") is None
+    assert generate_signal("BTCUSDm", snap, strategy_name="SWING") is not None
 
 
 def test_position_sizing_respects_lot_step():
@@ -84,13 +108,12 @@ def test_position_sizing_respects_lot_step():
         vol_max=100.0,
         vol_step=0.01,
     )
-    # Risk = $100, SL = 1000 -> 0.10 lots
     assert lots == 0.10
 
 
 def test_backtester_partial_tp_and_costs():
     snap = make_bull_snapshot()
-    sig = generate_signal("BTCUSD", snap, min_confidence=75.0)
+    sig = generate_signal("BTCUSDm", snap, min_confidence=75.0)
     assert sig is not None
     bars = [
         Bar(high=sig.tp1 + 10, low=sig.entry_price - 10, close=sig.tp1),

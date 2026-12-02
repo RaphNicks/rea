@@ -23,21 +23,44 @@ struct SymbolSpecs
 class CMarketData
 {
 public:
-   //--- Resolve Exness symbol naming (e.g., BTCUSD vs BTCUSDm)
-   static string ResolveSymbol(const string baseSymbol)
+   //--- Dynamically discover all tradable cryptocurrency symbols on the connected Exness MT5 account
+   static int DiscoverExnessCryptoSymbols(string &outSymbols[])
    {
-      if(SymbolSelect(baseSymbol, true))
-         return baseSymbol;
+      ArrayResize(outSymbols, 0);
+      int total = SymbolsTotal(false);
+      for(int i = 0; i < total; i++)
+      {
+         string name = SymbolName(i, false);
+         if(name == "") continue;
 
-      string withM = baseSymbol + "m";
-      if(SymbolSelect(withM, true))
-         return withM;
+         // Must be tradable (full trading mode)
+         long tradeMode = SymbolInfoInteger(name, SYMBOL_TRADE_MODE);
+         if(tradeMode != SYMBOL_TRADE_MODE_FULL) continue;
 
-      string withC = baseSymbol + "c";
-      if(SymbolSelect(withC, true))
-         return withC;
+         string path = SymbolInfoString(name, SYMBOL_PATH);
+         string cat  = SymbolInfoString(name, SYMBOL_CATEGORY);
+         StringToUpper(path);
+         StringToUpper(cat);
 
-      return "";
+         bool isCrypto = (StringFind(path, "CRYPTO") >= 0 || StringFind(cat, "CRYPTO") >= 0);
+         if(!isCrypto) continue;
+
+         if(SymbolSelect(name, true))
+         {
+            int n = ArraySize(outSymbols);
+            ArrayResize(outSymbols, n + 1);
+            outSymbols[n] = name;
+         }
+      }
+      return ArraySize(outSymbols);
+   }
+
+   //--- Validate an explicit symbol without silent substitution
+   static bool IsTradableSymbol(const string symbol)
+   {
+      if(symbol == "" || !SymbolSelect(symbol, true))
+         return false;
+      return (SymbolInfoInteger(symbol, SYMBOL_TRADE_MODE) == SYMBOL_TRADE_MODE_FULL);
    }
 
    static SymbolSpecs GetSpecs(const string symbol)

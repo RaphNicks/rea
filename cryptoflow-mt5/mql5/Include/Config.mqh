@@ -38,10 +38,20 @@ input ulong              InpMagicNumber        = 20261202;    // EA Magic Number
 //--- Strategy & Scanning
 input group "=== 2. Strategy & Market Scanning ==="
 input ENUM_STRATEGY_MODE InpStrategyMode       = MODE_BOTH;   // Strategy Mode
-input string             InpSymbolsList        = "BTCUSD,ETHUSD,SOLUSD"; // Comma-separated symbols
+input string             InpSymbolsOverride    = "";          // Optional Symbol Override (empty = Auto-Discover Exness Crypto)
 input int                InpScanIntervalSec    = 60;          // Market Scan Interval (seconds)
-input int                InpSignalCooldownMin  = 60;          // Duplicate Signal Cooldown (minutes)
+input int                InpSignalCooldownMin  = 360;         // Duplicate Signal Cooldown (minutes, 360 = 6h)
 input double             InpMinConfidence      = 75.0;        // Minimum Confidence Score (0-100)
+
+//--- 6-Layer Quality Control Filters
+input group "=== 2b. 6-Layer Quality Control ==="
+input double             InpMinAtrPct          = 1.5;         // Min ATR% Volatility Filter
+input double             InpMaxAtrPct          = 12.0;        // Max ATR% Volatility Filter
+input double             InpCrossoverVolMult   = 1.5;         // Crossover Setup Min Volume Multiplier
+input double             InpRetestVolMult      = 0.8;         // Retest Setup Min Volume Multiplier
+input double             InpRsiExtremeLow      = 25.0;        // Reject LONG if RSI < this
+input double             InpRsiExtremeHigh     = 75.0;        // Reject SHORT if RSI > this
+input double             InpHtfTolerancePct    = 2.0;         // Swing HTF EMA50 Tolerance (%)
 
 //--- Risk Management
 input group "=== 3. Risk Management ==="

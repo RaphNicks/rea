@@ -86,16 +86,32 @@ public:
       if(!CIndicators::ComputeSnapshot(symbol, entryTF, htfTF, snap))
          return sig;
 
+      //--- Layer 2: Volatility Filter (1.5% - 12% ATR%)
+      double atrPct = (snap.atr14 / snap.priceClose) * 100.0;
+      if(atrPct < InpMinAtrPct || atrPct > InpMaxAtrPct)
+         return sig;
+
       RegimeState regime = CRegimeDetector::Evaluate(snap);
 
-      //--- Determine directional bias (HTF EMA50 alignment required)
-      ENUM_SIGNAL_DIRECTION dir = DIR_NONE;
-      bool htfBull = (snap.htfClose > snap.htfEma50);
-      bool htfBear = (snap.htfClose < snap.htfEma50);
+      //--- Layer 5: HTF EMA50 Directional Filter (with 2% tolerance for Swing)
+      double tol = (strategyName == "SWING") ? (InpHtfTolerancePct / 100.0) : 0.0;
+      bool htfBull = (snap.htfClose >= snap.htfEma50 * (1.0 - tol));
+      bool htfBear = (snap.htfClose <= snap.htfEma50 * (1.0 + tol));
 
-      if(htfBull && snap.ema9 > snap.ema21 && snap.priceClose > snap.ema50 && snap.rsi14 > 40.0 && snap.rsi14 < 72.0)
+      //--- Setup Type Detection: Crossover vs Retest (Layer 3)
+      double volRatio = (snap.volumeSma20 > 0) ? (snap.volumeCurrent / snap.volumeSma20) : 0.0;
+      bool isCrossover = (MathAbs(snap.ema9 - snap.ema21) / snap.atr14 <= 0.35);
+      double reqVolMult = isCrossover ? InpCrossoverVolMult : InpRetestVolMult;
+      if(volRatio < reqVolMult)
+         return sig;
+
+      //--- Determine directional bias + Layer 4: RSI Extreme Filter
+      ENUM_SIGNAL_DIRECTION dir = DIR_NONE;
+      if(htfBull && snap.ema9 > snap.ema21 && snap.priceClose > snap.ema50 &&
+         snap.rsi14 >= InpRsiExtremeLow && snap.rsi14 < 72.0)
          dir = DIR_BUY;
-      else if(htfBear && snap.ema9 < snap.ema21 && snap.priceClose < snap.ema50 && snap.rsi14 < 60.0 && snap.rsi14 > 28.0)
+      else if(htfBear && snap.ema9 < snap.ema21 && snap.priceClose < snap.ema50 &&
+              snap.rsi14 <= InpRsiExtremeHigh && snap.rsi14 > 28.0)
          dir = DIR_SELL;
 
       if(dir == DIR_NONE)

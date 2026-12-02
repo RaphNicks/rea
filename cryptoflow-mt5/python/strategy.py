@@ -172,16 +172,40 @@ def generate_signal(
     tp2_ratio: float = 2.0,
     tp3_ratio: float = 3.0,
     min_confidence: float = 75.0,
+    min_atr_pct: float = 1.5,
+    max_atr_pct: float = 12.0,
+    crossover_vol_mult: float = 1.5,
+    retest_vol_mult: float = 0.8,
+    rsi_extreme_low: float = 25.0,
+    rsi_extreme_high: float = 75.0,
+    htf_tolerance_pct: float = 2.0,
 ) -> Optional[SignalRecord]:
+    # Layer 2: Volatility Filter (1.5% - 12% ATR%)
+    if snap.price_close <= 0:
+        return None
+    atr_pct = (snap.atr14 / snap.price_close) * 100.0
+    if atr_pct < min_atr_pct or atr_pct > max_atr_pct:
+        return None
+
     regime = evaluate_regime(snap)
 
-    htf_bull = snap.htf_close > snap.htf_ema50
-    htf_bear = snap.htf_close < snap.htf_ema50
+    # Layer 5: HTF EMA50 Directional Filter (with 2% tolerance for Swing)
+    tol = (htf_tolerance_pct / 100.0) if strategy_name == "SWING" else 0.0
+    htf_bull = snap.htf_close >= snap.htf_ema50 * (1.0 - tol)
+    htf_bear = snap.htf_close <= snap.htf_ema50 * (1.0 + tol)
 
+    # Layer 3: Volume Confirmation (Crossover 1.5x vs Retest 0.8x)
+    vol_ratio = (snap.volume_current / snap.volume_sma20) if snap.volume_sma20 > 0 else 0.0
+    is_crossover = (abs(snap.ema9 - snap.ema21) / snap.atr14 <= 0.35) if snap.atr14 > 0 else False
+    req_vol = crossover_vol_mult if is_crossover else retest_vol_mult
+    if vol_ratio < req_vol:
+        return None
+
+    # Layer 4: RSI Extreme Filter
     direction = Direction.NONE
-    if htf_bull and snap.ema9 > snap.ema21 and snap.price_close > snap.ema50 and 40.0 < snap.rsi14 < 72.0:
+    if htf_bull and snap.ema9 > snap.ema21 and snap.price_close > snap.ema50 and rsi_extreme_low <= snap.rsi14 < 72.0:
         direction = Direction.BUY
-    elif htf_bear and snap.ema9 < snap.ema21 and snap.price_close < snap.ema50 and 28.0 < snap.rsi14 < 60.0:
+    elif htf_bear and snap.ema9 < snap.ema21 and snap.price_close < snap.ema50 and 28.0 < snap.rsi14 <= rsi_extreme_high:
         direction = Direction.SELL
 
     if direction == Direction.NONE:

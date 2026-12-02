@@ -26,25 +26,31 @@ string g_lastStatus = "Initialized";
 
 void ParseSymbols()
 {
-   string raw[];
-   int count = StringSplit(InpSymbolsList, ',', raw);
    ArrayResize(g_symbols, 0);
+   if(InpSymbolsOverride == "")
+   {
+      int found = CMarketData::DiscoverExnessCryptoSymbols(g_symbols);
+      g_logger.Info(StringFormat("Auto-discovered %d tradable Exness crypto symbols.", found));
+      return;
+   }
+
+   string raw[];
+   int count = StringSplit(InpSymbolsOverride, ',', raw);
    for(int i = 0; i < count; i++)
    {
       StringTrimLeft(raw[i]);
       StringTrimRight(raw[i]);
       if(raw[i] == "") continue;
-      string resolved = CMarketData::ResolveSymbol(raw[i]);
-      if(resolved != "")
+      if(CMarketData::IsTradableSymbol(raw[i]))
       {
          int n = ArraySize(g_symbols);
          ArrayResize(g_symbols, n + 1);
-         g_symbols[n] = resolved;
-         g_logger.Info("Resolved symbol: " + raw[i] + " -> " + resolved);
+         g_symbols[n] = raw[i];
+         g_logger.Info("Added override symbol: " + raw[i]);
       }
       else
       {
-         g_logger.Warn("Could not resolve symbol: " + raw[i]);
+         g_logger.Warn("Excluded unavailable/non-tradable symbol (no substitution): " + raw[i]);
       }
    }
 }
